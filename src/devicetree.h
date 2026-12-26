@@ -59,7 +59,6 @@ extern const char deviceIdString[];
 #define DT_REVISION     6
 #endif
 
-
 static inline int dt_strcmp(const char *s1, const char *s2)
 {   
     while (*s1 == *s2++)
@@ -72,6 +71,7 @@ static inline int dt_strcmp(const char *s1, const char *s2)
     return (*(const unsigned char *)s1 - *(const unsigned char *)(s2 - 1));
 }
 
+__attribute__((optimize("no-tree-loop-distribute-patterns")))
 static inline int _strcmp(const char *s1, const char *s2)
 {   
     while (*s1 == *s2++)
@@ -80,6 +80,7 @@ static inline int _strcmp(const char *s1, const char *s2)
     return (*(const unsigned char *)s1 - *(const unsigned char *)(s2 - 1));
 }
 
+__attribute__((optimize("no-tree-loop-distribute-patterns")))
 static inline int _strlen(const char *buf)
 {
     int len = 0;
