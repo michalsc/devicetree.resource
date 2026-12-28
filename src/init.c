@@ -161,6 +161,39 @@ of_node_t * dt_parse(void *dt, struct DeviceTreeBase *DeviceTreeBase)
     return DeviceTreeBase->dt_Root;
 }
 
+/* The calls in the order of the SFD, from offset -6 on, and the end mark. A call keeps its place for good. */
+static const APTR functionTable[] = {
+    (APTR)&L_OpenKey,
+    (APTR)&L_CloseKey,
+    (APTR)&L_GetChild,
+    (APTR)&L_FindProperty,
+    (APTR)&L_GetProperty,
+    (APTR)&L_GetPropLen,
+    (APTR)&L_GetPropName,
+    (APTR)&L_GetPropValue,
+    (APTR)&L_GetParent,
+    (APTR)&L_GetKeyName,
+    (APTR)&L_FindPropertyRecursive,
+    (APTR)&L_FindKeyByCompatible,
+    (APTR)&L_FindKeyByPHandle,
+    (APTR)&L_FindKeyByAlias,
+    (APTR)&L_IsCompatible,
+    (APTR)&L_IsAvailable,
+    (APTR)&L_GetRegAddress,
+    (APTR)&L_GetBusAddress,
+    (APTR)&L_GetDMARange,
+    (APTR)&L_GetInterrupt,
+    (APTR)&L_GetPCIInterrupt,
+    (APTR)&L_GetReference,
+    (APTR)&L_GetPropULONG,
+    (APTR)&L_FindDMARange,
+    (APTR)&L_IsPinFree,
+    (APTR)-1
+};
+
+#define FUNCTION_COUNT  (sizeof(functionTable) / sizeof(functionTable[0]) - 1)
+#define BASE_NEG_SIZE   (FUNCTION_COUNT * LIB_VECTSIZE)
+
 APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
 {
     struct DeviceTreeBase *DeviceTreeBase = NULL;
@@ -176,24 +209,8 @@ APTR Init(REGARG(struct ExecBase *SysBase, "a6"))
 
     if (base_pointer)
     {
-        ULONG relFuncTable[12];
-            
-        relFuncTable[0] = (ULONG)&L_OpenKey;
-        relFuncTable[1] = (ULONG)&L_CloseKey;
-        relFuncTable[2] = (ULONG)&L_GetChild;
-        relFuncTable[3] = (ULONG)&L_FindProperty;
-        relFuncTable[4] = (ULONG)&L_GetProperty;
-        relFuncTable[5] = (ULONG)&L_GetPropLen;
-        relFuncTable[6] = (ULONG)&L_GetPropName;
-        relFuncTable[7] = (ULONG)&L_GetPropValue;
-        relFuncTable[8] = (ULONG)&L_GetParent;
-        relFuncTable[9] = (ULONG)&L_GetKeyName;
-        relFuncTable[10] = (ULONG)&L_FindPropertyRecursive;
-        
-        relFuncTable[11] = (ULONG)-1;
-
         DeviceTreeBase = (struct DeviceTreeBase *)((UBYTE *)base_pointer + BASE_NEG_SIZE);
-        MakeFunctions(DeviceTreeBase, relFuncTable, 0);
+        MakeFunctions(DeviceTreeBase, (APTR)functionTable, 0);
         
         DeviceTreeBase->dt_Node.lib_Node.ln_Type = NT_RESOURCE;
         DeviceTreeBase->dt_Node.lib_Node.ln_Pri = 120;

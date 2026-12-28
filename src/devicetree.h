@@ -17,6 +17,7 @@
 #include <exec/libraries.h>
 #include <stdint.h>
 #include <common/compiler.h>
+#include <resources/devicetree.h>
 
 typedef struct of_property {
     struct of_property *op_next;
@@ -45,18 +46,17 @@ struct DeviceTreeBase {
 extern const char deviceName[];
 extern const char deviceIdString[];
 
-#define BASE_NEG_SIZE (11 * 6)
 #define BASE_POS_SIZE ((sizeof(struct DeviceTreeBase)))
 #define DT_PRIORITY     127
 
 /* The version comes from project() in CMakeLists.txt, which defines DT_VERSION and DT_REVISION: the id string, lib_Version and lib_Revision cannot differ.
    These are only for a build that does not go through CMake, keep them equal to project() */
 #ifndef DT_VERSION
-#define DT_VERSION      1
+#define DT_VERSION      2
 #endif
 
 #ifndef DT_REVISION
-#define DT_REVISION     6
+#define DT_REVISION     0
 #endif
 
 static inline int dt_strcmp(const char *s1, const char *s2)
@@ -140,4 +140,18 @@ CONST_STRPTR L_GetPropName(REGARG(of_property_t *p, "a0"), REGARG(struct DeviceT
 CONST_STRPTR L_GetPropValue(REGARG(of_property_t *p, "a0"), REGARG(struct DeviceTreeBase *DTBase, "a6"));
 APTR L_OpenKey(REGARG(CONST_STRPTR key, "a0"), REGARG(struct DeviceTreeBase *DTBase, "a6"));
 APTR L_FindPropertyRecursive(REGARG(of_node_t *node, "a0"), REGARG(CONST_STRPTR propname, "a1"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+APTR L_FindKeyByCompatible(REGARG(of_node_t *prev, "a0"), REGARG(CONST_STRPTR name, "a1"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+APTR L_FindKeyByPHandle(REGARG(ULONG phandle, "d0"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+APTR L_FindKeyByAlias(REGARG(CONST_STRPTR alias, "a0"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_IsCompatible(REGARG(of_node_t *key, "a0"), REGARG(CONST_STRPTR name, "a1"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_IsAvailable(REGARG(of_node_t *key, "a0"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_GetRegAddress(REGARG(of_node_t *key, "a0"), REGARG(ULONG index, "d0"), REGARG(APTR *address, "a1"), REGARG(ULONG *size, "a2"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_GetBusAddress(REGARG(of_node_t *bus, "a0"), REGARG(ULONG addr_high, "d0"), REGARG(ULONG addr_low, "d1"), REGARG(ULONG length, "d2"), REGARG(APTR *address, "a1"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_GetDMARange(REGARG(of_node_t *key, "a0"), REGARG(ULONG index, "d0"), REGARG(struct DTDMARange *range, "a1"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_GetInterrupt(REGARG(of_node_t *key, "a0"), REGARG(ULONG index, "d0"), REGARG(struct DTInterrupt *interrupt, "a1"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_GetPCIInterrupt(REGARG(of_node_t *bridge, "a0"), REGARG(ULONG devfn, "d0"), REGARG(ULONG pin, "d1"), REGARG(struct DTInterrupt *interrupt, "a1"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_GetReference(REGARG(of_node_t *key, "a0"), REGARG(CONST_STRPTR propname, "a1"), REGARG(CONST_STRPTR cells_name, "a2"), REGARG(ULONG index, "d0"), REGARG(struct DTReference *reference, "a3"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+ULONG L_GetPropULONG(REGARG(of_node_t *key, "a0"), REGARG(CONST_STRPTR propname, "a1"), REGARG(ULONG def_val, "d0"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_FindDMARange(REGARG(of_node_t *key, "a0"), REGARG(APTR address, "a1"), REGARG(ULONG length, "d0"), REGARG(ULONG address_bits, "d1"), REGARG(struct DTDMARange *range, "a2"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
+LONG L_IsPinFree(REGARG(of_node_t *controller, "a0"), REGARG(ULONG pin, "d0"), REGARG(struct DeviceTreeBase *DeviceTreeBase, "a6"));
 #endif /* __DEVICETREE_H */

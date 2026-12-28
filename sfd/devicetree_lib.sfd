@@ -4,6 +4,7 @@
 ==basetype APTR
 ==libname devicetree
 ==include <exec/types.h>
+==include <resources/devicetree.h>
 ==bias 6
 ==public
 APTR DT_OpenKey(CONST_STRPTR name) (A0)
@@ -17,4 +18,19 @@ CONST_APTR DT_GetPropValue(APTR property) (A0)
 APTR DT_GetParent(APTR key) (A0)
 CONST_STRPTR DT_GetKeyName(APTR key) (A0)
 APTR DT_FindPropertyRecursive(APTR key, CONST_STRPTR property) (A0,A1)
+==version 2
+APTR DT_FindKeyByCompatible(APTR prev, CONST_STRPTR name) (A0,A1)
+APTR DT_FindKeyByPHandle(ULONG phandle) (D0)
+APTR DT_FindKeyByAlias(CONST_STRPTR alias) (A0)
+LONG DT_IsCompatible(APTR key, CONST_STRPTR name) (A0,A1)
+LONG DT_IsAvailable(APTR key) (A0)
+LONG DT_GetRegAddress(APTR key, ULONG index, APTR *address, ULONG *size) (A0,D0,A1,A2)
+LONG DT_GetBusAddress(APTR bus, ULONG addrHigh, ULONG addrLow, ULONG length, APTR *address) (A0,D0,D1,D2,A1)
+LONG DT_GetDMARange(APTR key, ULONG index, struct DTDMARange *range) (A0,D0,A1)
+LONG DT_GetInterrupt(APTR key, ULONG index, struct DTInterrupt *interrupt) (A0,D0,A1)
+LONG DT_GetPCIInterrupt(APTR bridge, ULONG devfn, ULONG pin, struct DTInterrupt *interrupt) (A0,D0,D1,A1)
+LONG DT_GetReference(APTR key, CONST_STRPTR property, CONST_STRPTR cellsName, ULONG index, struct DTReference *reference) (A0,A1,A2,D0,A3)
+ULONG DT_GetPropULONG(APTR key, CONST_STRPTR property, ULONG defaultValue) (A0,A1,D0)
+LONG DT_FindDMARange(APTR key, APTR address, ULONG length, ULONG addressBits, struct DTDMARange *range) (A0,A1,D0,D1,A2)
+LONG DT_IsPinFree(APTR controller, ULONG pin) (A0,D0)
 ==end
