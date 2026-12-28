@@ -43,6 +43,9 @@ devicetree.resource/DT_OpenKey
 	                  up, what they do is the same.
 	1.6   2025-11-04  The messages of the set-up go through bug(), the
 	                  debug port of Emu68. No call changed.
+	1.7   2026-12-26  The sources build with gcc 16. The messages of the
+	                  set-up go to the new debug port address of Emu68. No
+	                  call changed.
 
 	The ROM of the Emu68 1.1.0-beta.1 build of 17.10.2026 has 1.5, built
 	from the tree of commit 943f3b5.
@@ -109,6 +112,7 @@ devicetree.resource/DT_OpenKey
 
    EXAMPLES
 	#include <proto/exec.h>
+	#include <proto/dos.h>
 	#include <proto/devicetree.h>
 
 	APTR DeviceTreeBase = OpenResource("devicetree.resource");
@@ -139,7 +143,7 @@ devicetree.resource/DT_OpenKey
    FUNCTION
 	Like DT_FindProperty(), but when the node has no such property
 	the search goes on with its parent, up to the root node. Useful
-	for inherited properties such as "#address-cells".
+	for inherited properties such as "interrupt-parent".
 
    INPUTS
 	key             The node to start from.
@@ -179,6 +183,7 @@ devicetree.resource/DT_OpenKey
 
    EXAMPLES
 	#include <proto/exec.h>
+	#include <proto/dos.h>
 	#include <proto/devicetree.h>
 
 	APTR DeviceTreeBase = OpenResource("devicetree.resource");
@@ -211,7 +216,7 @@ devicetree.resource/DT_OpenKey
 	("serial@7e201000").
 
    INPUTS
-	key             A node. NULL returns an empty string.
+	key             A node. NULL returns the string "(null)".
 
    RESULTS
 	name            The name; never NULL. The root node has an empty name.
@@ -269,6 +274,7 @@ devicetree.resource/DT_OpenKey
 
    EXAMPLES
 	#include <proto/exec.h>
+	#include <proto/dos.h>
 	#include <proto/devicetree.h>
 
 	APTR DeviceTreeBase = OpenResource("devicetree.resource");
@@ -324,7 +330,7 @@ devicetree.resource/DT_OpenKey
 	Returns the name of a property.
 
    INPUTS
-	property        A property. NULL returns an empty string.
+	property        A property. NULL returns the string "(null)".
 
    RESULTS
 	name            The name; never NULL.
