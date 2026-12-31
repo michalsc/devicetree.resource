@@ -2,15 +2,29 @@ TABLE OF CONTENTS
 
 devicetree.resource/--background--
 devicetree.resource/DT_CloseKey
+devicetree.resource/DT_FindDMARange
+devicetree.resource/DT_FindKeyByAlias
+devicetree.resource/DT_FindKeyByCompatible
+devicetree.resource/DT_FindKeyByPHandle
 devicetree.resource/DT_FindProperty
 devicetree.resource/DT_FindPropertyRecursive
+devicetree.resource/DT_GetBusAddress
 devicetree.resource/DT_GetChild
+devicetree.resource/DT_GetDMARange
+devicetree.resource/DT_GetInterrupt
 devicetree.resource/DT_GetKeyName
 devicetree.resource/DT_GetParent
+devicetree.resource/DT_GetPCIInterrupt
 devicetree.resource/DT_GetProperty
 devicetree.resource/DT_GetPropLen
 devicetree.resource/DT_GetPropName
+devicetree.resource/DT_GetPropULONG
 devicetree.resource/DT_GetPropValue
+devicetree.resource/DT_GetReference
+devicetree.resource/DT_GetRegAddress
+devicetree.resource/DT_IsAvailable
+devicetree.resource/DT_IsCompatible
+devicetree.resource/DT_IsPinFree
 devicetree.resource/DT_OpenKey
 devicetree.resource/--background--         devicetree.resource/--background--
 
@@ -43,6 +57,21 @@ devicetree.resource/DT_OpenKey
 	                  up, what they do is the same.
 	1.6   2025-11-04  The messages of the set-up go through bug(), the
 	                  debug port of Emu68. No call changed.
+	1.7   2026-12-26  The sources build with gcc 16. The messages of the
+	                  set-up go to the new debug port address of Emu68. No
+	                  call changed.
+	2.0   2026-12-28  Calls added that find a device, return its register
+	                  addresses, DMA ranges and interrupts, and read
+	                  common properties: DT_FindDMARange,
+	                  DT_FindKeyByAlias, DT_FindKeyByCompatible,
+	                  DT_FindKeyByPHandle, DT_GetBusAddress,
+	                  DT_GetDMARange, DT_GetInterrupt,
+	                  DT_GetPCIInterrupt, DT_GetPropULONG,
+	                  DT_GetReference, DT_GetRegAddress,
+	                  DT_IsAvailable, DT_IsCompatible and DT_IsPinFree.
+	                  Their structures and error codes are in the new
+	                  header resources/devicetree.h. The older calls did
+	                  not change.
 
 	The ROM of the Emu68 1.1.0-beta.1 build of 17.10.2026 has 1.5, built
 	from the tree of commit 943f3b5.
@@ -59,6 +88,51 @@ devicetree.resource/DT_OpenKey
 	A program that needs DT_FindPropertyRecursive (V1.5) cannot tell a 1.5
 	from a 1.4 by lib_Revision. It can by the size of the table of vectors:
 	lib_NegSize is at least 11 * 6 = 66 with that call, 60 without it.
+
+	A program that uses a call marked "(V2.0)" must test lib_Version
+	first, as OpenResource() does not check a version. A resource of 1.x
+	does not have these calls, and calling one there crashes:
+
+	    DeviceTreeBase = OpenResource("devicetree.resource");
+	    if (DeviceTreeBase != NULL &&
+	        ((struct Library *)DeviceTreeBase)->lib_Version >= 2)
+	    {
+	        /* the calls of V2.0 can be used */
+	    }
+
+   CPU ADDRESSES
+	A CPU address is an address that 68k code can use as a pointer. The
+	calls DT_GetRegAddress(), DT_GetBusAddress(), DT_GetDMARange() and
+	DT_FindDMARange() return CPU addresses. They need a tree in which
+	Emu68 has put them, which it shows with the property "guest-ranges" in
+	the node /emu68.
+
+	If this property is missing or 0, these calls always return
+	DTERR_NO_GUEST_RANGES. That depends on the version of Emu68, not on
+	the version of the resource, so test for it as well as for
+	lib_Version. All other calls work on every tree.
+
+   ERROR CODES
+	The calls of V2.0 whose result is called "error" return one of these,
+	from resources/devicetree.h. Unless it is DTERR_OK, the variables of
+	the caller are not changed.
+
+	DTERR_OK (0)
+	    Success.
+	DTERR_NO_GUEST_RANGES (1)
+	    The tree does not contain CPU addresses, see above.
+	DTERR_NOT_FOUND (2)
+	    The node, "reg" entry, DMA range, interrupt or reference does not
+	    exist.
+	DTERR_NOT_MAPPED (3)
+	    The address or interrupt cannot be translated, or the address does
+	    not fit in 32 bits.
+
+   NULL KEYS
+	The calls of V2.0 accept NULL as the key. Those that return an error
+	code then return an error, the tests return FALSE, and
+	DT_GetPropULONG() returns the default. So the result of a call that
+	finds a node can be passed on without a test.
 
    SEE ALSO
 	exec.library/OpenResource()
@@ -83,6 +157,208 @@ devicetree.resource/DT_OpenKey
 
    SEE ALSO
 	devicetree.resource/DT_OpenKey()
+
+devicetree.resource/DT_FindDMARange       devicetree.resource/DT_FindDMARange
+
+   NAME
+	DT_FindDMARange -- find the DMA range that contains a memory block (V2.0)
+
+   SYNOPSIS
+	error = DT_FindDMARange( key, address, length, addressBits, range )
+	d0                       a0   a1       d0      d1           a2
+
+	LONG DT_FindDMARange(APTR, APTR, ULONG, ULONG, struct DTDMARange *);
+
+   FUNCTION
+	Checks the ranges that DT_GetDMARange() returns, and returns the one
+	that contains the whole block. All DMA addresses of this range have
+	at most addressBits bits, so the device can use each of them.
+
+	Call it when your driver starts, with a block that it has allocated
+	for DMA, and keep the range. Any other buffer inside the range can
+	then be used too.
+
+   INPUTS
+	key             The node of the device.
+	address         CPU address of the block.
+	length          Size of the block in bytes.
+	addressBits     Width of the DMA addresses that the device supports,
+	                e.g. 32.
+	range           Receives the range, see DT_GetDMARange(). Not changed
+	                on an error.
+
+   RESULTS
+	error           DTERR_OK, or one of these:
+	                DTERR_NO_GUEST_RANGES - the tree does not contain CPU
+	                    addresses, see --background--.
+	                DTERR_NOT_FOUND - the device cannot access the whole
+	                    block through one range, it does not support the
+	                    DMA addresses of the range, or key is NULL.
+
+   EXAMPLES
+	#include <proto/devicetree.h>
+	#include <resources/devicetree.h>
+
+	/* When the driver starts: get the range to use, and keep it.
+
+	   The driver has already allocated its descriptor ring, the list of
+	   transfers that the device reads by DMA:
+
+	       ring = AllocMem(ringSize, MEMF_FAST | MEMF_CLEAR);
+
+	   This device only supports 32-bit DMA. */
+	struct DTDMARange dma;
+
+	if (DT_FindDMARange(key, ring, ringSize, 32, &dma) != DTERR_OK)
+	    return FALSE;   /* no DMA to this memory */
+
+	/* For each transfer: get the DMA address of its buffer. FALSE if the
+	   device cannot access the whole buffer. Then copy the data through
+	   memory in the range. */
+	BOOL GetDMAAddress(const struct DTDMARange *dma, ULONG buffer,
+	                   ULONG length, ULONG *address)
+	{
+	    if (buffer < dma->start || buffer >= dma->end ||
+	        length > dma->end - buffer)
+	        return FALSE;
+
+	    /* DT_FindDMARange() has made sure that this fits in 32 bits */
+	    *address = buffer + dma->offsetLow;
+	    return TRUE;
+	}
+
+   NOTE
+	The width is tested for the whole range, not only for the block. A
+	range that ends above what the device supports is not returned, even
+	if the block itself is below.
+
+	If more than one range is suitable, any of them can be returned.
+
+	See also the notes of DT_GetDMARange().
+
+   SEE ALSO
+	devicetree.resource/--background--,
+	devicetree.resource/DT_GetDMARange()
+
+devicetree.resource/DT_FindKeyByAlias   devicetree.resource/DT_FindKeyByAlias
+
+   NAME
+	DT_FindKeyByAlias -- find a node by its name in /aliases (V2.0)
+
+   SYNOPSIS
+	key = DT_FindKeyByAlias( alias )
+	d0                       a0
+
+	APTR DT_FindKeyByAlias(CONST_STRPTR);
+
+   FUNCTION
+	The node /aliases gives short names to nodes: each of its properties
+	has the alias as its name and the path of a node as its value. This
+	call looks up an alias and returns the node at that path.
+
+	Use an alias to choose one of several devices of the same type, for
+	example "serial0". Which aliases exist depends on the model of the
+	Raspberry Pi.
+
+   INPUTS
+	alias           The name of the alias, e.g. "ethernet0".
+
+   RESULTS
+	key             The node, or NULL if there is no such alias or no node
+	                at its path.
+
+   NOTE
+	The status of the node is not tested. Call DT_IsAvailable() before
+	you use the device.
+
+   SEE ALSO
+	devicetree.resource/DT_FindKeyByCompatible(),
+	devicetree.resource/DT_IsAvailable(),
+	devicetree.resource/DT_OpenKey()
+
+devicetree.resource/DT_FindKeyByCompatible devicetree.resource/DT_FindKeyByCompatible
+
+   NAME
+	DT_FindKeyByCompatible -- find the next device of a type (V2.0)
+
+   SYNOPSIS
+	key = DT_FindKeyByCompatible( prev, name )
+	d0                            a0    a1
+
+	APTR DT_FindKeyByCompatible(APTR, CONST_STRPTR);
+
+   FUNCTION
+	Searches the whole tree for a node that has the given name in its
+	"compatible" property. With prev set to NULL the search starts at the
+	root; with prev set to a previous result it goes on after that node.
+
+	Nodes that a driver must not use are skipped, see
+	DT_IsAvailable().
+
+   INPUTS
+	prev            The node returned by the previous call, or NULL to
+	                start.
+	name            The name to look for, e.g. "brcm,bcm2711-pcie". See
+	                DT_IsCompatible() for how it is compared.
+
+   RESULTS
+	key             The node, or NULL if there are no more.
+
+   EXAMPLES
+	#include <exec/libraries.h>
+	#include <proto/exec.h>
+	#include <proto/dos.h>
+	#include <proto/devicetree.h>
+
+	APTR DeviceTreeBase = OpenResource("devicetree.resource");
+	if (DeviceTreeBase && ((struct Library *)DeviceTreeBase)->lib_Version >= 2)
+	{
+	    APTR key = NULL;
+
+	    while ((key = DT_FindKeyByCompatible(key, "arm,pl011")) != NULL)
+	        Printf("%s\n", DT_GetKeyName(key));
+	}
+
+   NOTE
+	The order of the results is undefined. To choose one of several
+	devices of the same type, use DT_FindKeyByAlias().
+
+   SEE ALSO
+	devicetree.resource/DT_FindKeyByAlias(),
+	devicetree.resource/DT_GetRegAddress(),
+	devicetree.resource/DT_IsAvailable(),
+	devicetree.resource/DT_IsCompatible()
+
+devicetree.resource/DT_FindKeyByPHandle devicetree.resource/DT_FindKeyByPHandle
+
+   NAME
+	DT_FindKeyByPHandle -- find a node by its phandle (V2.0)
+
+   SYNOPSIS
+	key = DT_FindKeyByPHandle( phandle )
+	d0                         d0
+
+	APTR DT_FindKeyByPHandle(ULONG);
+
+   FUNCTION
+	A phandle is a number that identifies a node. Other nodes use it to
+	refer to that node: the property "clocks" of a device, for example,
+	contains the phandle of its clock controller. This call returns the
+	node whose "phandle" property has the given value.
+
+   INPUTS
+	phandle         The number, as read from a property.
+
+   RESULTS
+	key             The node, or NULL if no node has this phandle.
+
+   NOTE
+	The status of the node is not tested, see DT_IsAvailable().
+
+   SEE ALSO
+	devicetree.resource/DT_GetPropValue(),
+	devicetree.resource/DT_GetReference(),
+	devicetree.resource/DT_IsAvailable()
 
 devicetree.resource/DT_FindProperty       devicetree.resource/DT_FindProperty
 
@@ -109,6 +385,7 @@ devicetree.resource/DT_OpenKey
 
    EXAMPLES
 	#include <proto/exec.h>
+	#include <proto/dos.h>
 	#include <proto/devicetree.h>
 
 	APTR DeviceTreeBase = OpenResource("devicetree.resource");
@@ -139,7 +416,7 @@ devicetree.resource/DT_OpenKey
    FUNCTION
 	Like DT_FindProperty(), but when the node has no such property
 	the search goes on with its parent, up to the root node. Useful
-	for inherited properties such as "#address-cells".
+	for inherited properties such as "interrupt-parent".
 
    INPUTS
 	key             The node to start from.
@@ -152,6 +429,50 @@ devicetree.resource/DT_OpenKey
    SEE ALSO
 	devicetree.resource/DT_FindProperty(),
 	devicetree.resource/DT_GetParent()
+
+devicetree.resource/DT_GetBusAddress     devicetree.resource/DT_GetBusAddress
+
+   NAME
+	DT_GetBusAddress -- translate a bus address to a CPU address (V2.0)
+
+   SYNOPSIS
+	error = DT_GetBusAddress( bus, addrHigh, addrLow, length, address )
+	d0                        a0   d0        d1       d2      a1
+
+	LONG DT_GetBusAddress(APTR, ULONG, ULONG, ULONG, APTR *);
+
+   FUNCTION
+	Translates the address of a block, as the devices on a bus see it,
+	to the address at which 68k code can access the block. Every bus
+	between the block and the CPU is taken into account.
+
+	This is for addresses that are not in the "reg" property of a node,
+	e.g. a block in the memory window of a PCI host bridge. For an
+	address in "reg" use DT_GetRegAddress().
+
+   INPUTS
+	bus             The node of the bus, e.g. the PCI host bridge.
+	addrHigh        Upper 32 bits of the bus address.
+	addrLow         Lower 32 bits of the bus address.
+	length          Size of the block in bytes, at least 1.
+	address         Receives the CPU address. Not changed on an error.
+
+   RESULTS
+	error           DTERR_OK, or one of these:
+	                DTERR_NO_GUEST_RANGES - the tree does not contain CPU
+	                    addresses, see --background--.
+	                DTERR_NOT_FOUND - bus is NULL.
+	                DTERR_NOT_MAPPED - a bus on the way does not map the
+	                    whole block in one piece, the block ends above
+	                    4 GiB, or length is 0.
+
+   NOTE
+	On a PCI bus the address is taken as one in memory space. PCI I/O
+	addresses cannot be translated.
+
+   SEE ALSO
+	devicetree.resource/--background--,
+	devicetree.resource/DT_GetRegAddress()
 
 devicetree.resource/DT_GetChild               devicetree.resource/DT_GetChild
 
@@ -179,6 +500,7 @@ devicetree.resource/DT_OpenKey
 
    EXAMPLES
 	#include <proto/exec.h>
+	#include <proto/dos.h>
 	#include <proto/devicetree.h>
 
 	APTR DeviceTreeBase = OpenResource("devicetree.resource");
@@ -194,6 +516,127 @@ devicetree.resource/DT_OpenKey
    SEE ALSO
 	devicetree.resource/DT_GetParent(),
 	devicetree.resource/DT_GetKeyName()
+
+devicetree.resource/DT_GetDMARange         devicetree.resource/DT_GetDMARange
+
+   NAME
+	DT_GetDMARange -- get a memory range that a device can access by DMA (V2.0)
+
+   SYNOPSIS
+	error = DT_GetDMARange( key, index, range )
+	d0                      a0   d0     a1
+
+	LONG DT_GetDMARange(APTR, ULONG, struct DTDMARange *);
+
+   FUNCTION
+	A device may not reach all memory by DMA, and it may see the memory
+	at other addresses than the CPU. This call returns one range of
+	memory that the device can access, and the offset between the CPU
+	addresses and the DMA addresses in it.
+
+	A range can also be registers of other devices, at their CPU
+	addresses. A driver for a DMA controller needs these to let the
+	controller write to a FIFO.
+
+	A bus without the property "dma-ranges" gives no range. The
+	devicetree specification does not say what a missing one means;
+	Linux takes it as "all addresses are the same".
+
+	Most devices have several ranges. The order of the ranges has no
+	meaning. To get the range that contains the memory that you want to
+	use, call DT_FindDMARange(). This call is for a driver that has to
+	compare the ranges itself.
+
+	struct DTDMARange, in resources/devicetree.h:
+
+	    start       CPU address of the start of the range.
+	    end         CPU address of the end of the range, exclusive. It is
+	                0xffffffff if the range ends at 4 GiB.
+	    offsetHigh  DMA address minus CPU address, upper 32 bits.
+	    offsetLow   The same, lower 32 bits.
+
+	The DMA address of a buffer is the 64-bit sum of its CPU address and
+	the offset. The offset can be negative (two's complement), so ignore
+	a carry out of the 64 bits. The macro DTDMA_OFFSET(range) returns the
+	offset as one 64-bit number.
+
+   INPUTS
+	key             The node of the device.
+	index           Number of the range, from 0.
+	range           Receives the range. Not changed on an error.
+
+   RESULTS
+	error           DTERR_OK, or one of these:
+	                DTERR_NO_GUEST_RANGES - the tree does not contain CPU
+	                    addresses, see --background--.
+	                DTERR_NOT_FOUND - there is no range with this index,
+	                    or key is NULL.
+
+   NOTE
+	If index 0 already gives DTERR_NOT_FOUND, the device cannot access
+	memory by DMA. The exception is a device directly below the root
+	node: it has no ranges because the tree does not describe its DMA.
+
+	Ranges can overlap: then the device can access the same memory at
+	more than one DMA address. Adjacent ranges are not combined, even if
+	their offsets are equal.
+
+	If the device has an "iommus" property, the ranges are only valid
+	while the IOMMU does not translate addresses.
+
+   SEE ALSO
+	devicetree.resource/--background--,
+	devicetree.resource/DT_FindDMARange(),
+	devicetree.resource/DT_GetRegAddress()
+
+devicetree.resource/DT_GetInterrupt       devicetree.resource/DT_GetInterrupt
+
+   NAME
+	DT_GetInterrupt -- get an interrupt of a device (V2.0)
+
+   SYNOPSIS
+	error = DT_GetInterrupt( key, index, interrupt )
+	d0                       a0   d0     a1
+
+	LONG DT_GetInterrupt(APTR, ULONG, struct DTInterrupt *);
+
+   FUNCTION
+	Reads an interrupt of a device from its "interrupts" or
+	"interrupts-extended" property and finds the interrupt controller
+	that it is connected to. An "interrupt-map" on the way is applied.
+
+	struct DTInterrupt, in resources/devicetree.h:
+
+	    controller  The node of the interrupt controller.
+	    specifier   The interrupt specifier, which identifies the
+	                interrupt at this controller. It is an array in the
+	                device tree: do not write to it.
+	    cells       Number of elements in specifier.
+
+	The format of the specifier depends on the type of the controller. The
+	GIC uses three cells: type, number and trigger flags.
+
+   INPUTS
+	key             The node of the device.
+	index           Number of the interrupt, from 0.
+	interrupt       Receives the interrupt. Not changed on an error.
+
+   RESULTS
+	error           DTERR_OK, or one of these:
+	                DTERR_NOT_FOUND - the device has no interrupt with
+	                    this index, or key is NULL.
+	                DTERR_NOT_MAPPED - the interrupt does not arrive at a
+	                    controller.
+
+   NOTE
+	A controller can itself be connected to another controller. The
+	result is the one closest to the device.
+
+	This call works without "guest-ranges" too.
+
+   SEE ALSO
+	devicetree.resource/DT_GetPCIInterrupt(),
+	devicetree.resource/DT_IsCompatible()
 
 devicetree.resource/DT_GetKeyName           devicetree.resource/DT_GetKeyName
 
@@ -211,7 +654,7 @@ devicetree.resource/DT_OpenKey
 	("serial@7e201000").
 
    INPUTS
-	key             A node. NULL returns an empty string.
+	key             A node. NULL returns the string "(null)".
 
    RESULTS
 	name            The name; never NULL. The root node has an empty name.
@@ -243,6 +686,56 @@ devicetree.resource/DT_OpenKey
    SEE ALSO
 	devicetree.resource/DT_GetChild()
 
+devicetree.resource/DT_GetPCIInterrupt devicetree.resource/DT_GetPCIInterrupt
+
+   NAME
+	DT_GetPCIInterrupt -- get the interrupt of a PCI device (V2.0)
+
+   SYNOPSIS
+	error = DT_GetPCIInterrupt( bridge, devfn, pin, interrupt )
+	d0                          a0      d0     d1   a1
+
+	LONG DT_GetPCIInterrupt(APTR, ULONG, ULONG, struct DTInterrupt *);
+
+   FUNCTION
+	PCI devices usually have no node in the tree. This call finds the
+	interrupt of such a device from the "interrupt-map" of the PCI host
+	bridge. The result is as that of DT_GetInterrupt().
+
+	For a device behind PCI-to-PCI bridges, pass the devfn of the bridge
+	on the root bus, and the pin on which the interrupt arrives there.
+	The caller has to calculate this pin. For each bridge between the
+	device and the root bus:
+
+	    pin = (pin - 1 + device number) % 4 + 1
+
+	The device number is that of the device itself for the first bridge,
+	and that of the previous bridge for each further one.
+
+   INPUTS
+	bridge          The node of the PCI host bridge.
+	devfn           Device and function number on the root bus:
+	                device << 3 | function.
+	pin             The interrupt pin, 1 (INTA) to 4 (INTD).
+	interrupt       Receives the interrupt, see DT_GetInterrupt(). Not
+	                changed on an error.
+
+   RESULTS
+	error           DTERR_OK, or one of these:
+	                DTERR_NOT_FOUND - bridge is not a PCI host bridge,
+	                    devfn is above 255, or pin is not 1 to 4.
+	                DTERR_NOT_MAPPED - the bridge has no entry for the pin,
+	                    or the interrupt does not arrive at a controller.
+
+   NOTE
+	This is the interrupt of a pin (INTx). Message signalled interrupts
+	(MSI, MSI-X) do not use it.
+
+	This call works without "guest-ranges" too.
+
+   SEE ALSO
+	devicetree.resource/DT_GetInterrupt()
+
 devicetree.resource/DT_GetProperty         devicetree.resource/DT_GetProperty
 
    NAME
@@ -269,6 +762,7 @@ devicetree.resource/DT_OpenKey
 
    EXAMPLES
 	#include <proto/exec.h>
+	#include <proto/dos.h>
 	#include <proto/devicetree.h>
 
 	APTR DeviceTreeBase = OpenResource("devicetree.resource");
@@ -324,13 +818,47 @@ devicetree.resource/DT_OpenKey
 	Returns the name of a property.
 
    INPUTS
-	property        A property. NULL returns an empty string.
+	property        A property. NULL returns the string "(null)".
 
    RESULTS
 	name            The name; never NULL.
 
    SEE ALSO
 	devicetree.resource/DT_GetProperty()
+
+devicetree.resource/DT_GetPropULONG       devicetree.resource/DT_GetPropULONG
+
+   NAME
+	DT_GetPropULONG -- read a property that is one number (V2.0)
+
+   SYNOPSIS
+	value = DT_GetPropULONG( key, property, defaultValue )
+	d0                       a0   a1        d0
+
+	ULONG DT_GetPropULONG(APTR, CONST_STRPTR, ULONG);
+
+   FUNCTION
+	Returns the first cell of a property. A cell is a 32-bit number. If the
+	node does not have the property, or the property is empty, the default
+	is returned.
+
+   INPUTS
+	key             The node. NULL returns defaultValue.
+	property        Name of the property, e.g. "max-speed".
+	defaultValue    The value to return if there is no number.
+
+   RESULTS
+	value           The number, or defaultValue.
+
+   NOTE
+	Do not use this call for addresses and sizes. They can have two cells,
+	and addresses have to be translated: use DT_GetRegAddress() or
+	DT_GetDMARange().
+
+   SEE ALSO
+	devicetree.resource/DT_FindProperty(),
+	devicetree.resource/DT_GetPropValue(),
+	devicetree.resource/DT_GetReference()
 
 devicetree.resource/DT_GetPropValue       devicetree.resource/DT_GetPropValue
 
@@ -360,6 +888,239 @@ devicetree.resource/DT_OpenKey
 
    SEE ALSO
 	devicetree.resource/DT_GetPropLen()
+
+devicetree.resource/DT_GetReference       devicetree.resource/DT_GetReference
+
+   NAME
+	DT_GetReference -- get a node that a property refers to (V2.0)
+
+   SYNOPSIS
+	error = DT_GetReference( key, property, cellsName, index, reference )
+	d0                       a0   a1        a2         d0     a3
+
+	LONG DT_GetReference(APTR, CONST_STRPTR, CONST_STRPTR, ULONG,
+	                     struct DTReference *);
+
+   FUNCTION
+	Many properties refer to other nodes, e.g. "gpios", "clocks",
+	"resets", "iommus" or "phy-handle". Such a property is a list. Each
+	entry consists of the phandle of a node and arguments for it. This
+	call returns one entry.
+
+	The number of arguments is not in the list. The node that the entry
+	refers to has it in a property of its own, whose name depends on the
+	kind of list: "#gpio-cells" for "gpios", "#clock-cells" for "clocks"
+	and so on. Pass this name as cellsName. If the entries have no
+	arguments, as in "phy-handle", pass NULL.
+
+	struct DTReference, in resources/devicetree.h:
+
+	    key         The node that the entry refers to.
+	    args        The arguments, an array in the device tree: do not
+	                write to it. NULL if cellsName is NULL.
+	    cells       Number of elements in args.
+
+	The meaning of the arguments depends on the type of the node. For a
+	GPIO controller of the Pi they are the number of the pin and flags.
+
+   INPUTS
+	key             The node that has the property.
+	property        Name of the property.
+	cellsName       Name of the property that contains the number of
+	                arguments, or NULL.
+	index           Number of the entry, from 0.
+	reference       Receives the entry. Not changed on an error.
+
+   RESULTS
+	error           DTERR_OK, or:
+	                DTERR_NOT_FOUND - there is no entry with this index, it
+	                    is empty (phandle 0), its node does not exist or
+	                    does not have the property cellsName, or key is
+	                    NULL.
+
+   EXAMPLES
+	#include <proto/dos.h>
+	#include <proto/devicetree.h>
+	#include <resources/devicetree.h>
+
+	/* The pin of the activity LED */
+	APTR led = DT_OpenKey("/leds/led-act");
+	struct DTReference gpio;
+
+	if (DT_GetReference(led, "gpios", "#gpio-cells", 0, &gpio) == DTERR_OK &&
+	    gpio.cells >= 1)
+	    Printf("pin %ld of %s\n", gpio.args[0], DT_GetKeyName(gpio.key));
+
+   NOTE
+	The entries can have different lengths. If the node of an entry does
+	not exist, or does not have the property cellsName, the length of the
+	entry is not known and the entries after it are not found either.
+
+	The status of the node is not tested, see DT_IsAvailable().
+
+	For interrupts use DT_GetInterrupt().
+
+   SEE ALSO
+	devicetree.resource/DT_FindKeyByPHandle(),
+	devicetree.resource/DT_GetInterrupt(),
+	devicetree.resource/DT_IsAvailable(),
+	devicetree.resource/DT_IsPinFree()
+
+devicetree.resource/DT_GetRegAddress     devicetree.resource/DT_GetRegAddress
+
+   NAME
+	DT_GetRegAddress -- get the address and size of a device's registers (V2.0)
+
+   SYNOPSIS
+	error = DT_GetRegAddress( key, index, address, size )
+	d0                        a0   d0     a1       a2
+
+	LONG DT_GetRegAddress(APTR, ULONG, APTR *, ULONG *);
+
+   FUNCTION
+	Reads an entry of the "reg" property of a device and translates its
+	address to the address at which 68k code can access the registers.
+	The numbers in "reg" itself are bus addresses, which in general are
+	not the same.
+
+   INPUTS
+	key             The node of the device.
+	index           Number of the entry in "reg", from 0.
+	address         Receives the CPU address. Not changed on an error.
+	size            Receives the size in bytes. Not changed on an error.
+	                NULL if you do not need it.
+
+   RESULTS
+	error           DTERR_OK, or one of these:
+	                DTERR_NO_GUEST_RANGES - the tree does not contain CPU
+	                    addresses, see --background--.
+	                DTERR_NOT_FOUND - the device has no "reg" entry with
+	                    this index, or key is NULL.
+	                DTERR_NOT_MAPPED - a bus on the way does not map the
+	                    address, or it does not fit in 32 bits.
+
+   EXAMPLES
+	#include <exec/libraries.h>
+	#include <proto/exec.h>
+	#include <proto/dos.h>
+	#include <proto/devicetree.h>
+	#include <resources/devicetree.h>
+
+	APTR DeviceTreeBase = OpenResource("devicetree.resource");
+	if (DeviceTreeBase && ((struct Library *)DeviceTreeBase)->lib_Version >= 2)
+	{
+	    APTR key = DT_FindKeyByAlias("ethernet0");
+	    APTR address;
+	    ULONG size;
+
+	    if (DT_IsAvailable(key) &&
+	        DT_GetRegAddress(key, 0, &address, &size) == DTERR_OK)
+	        Printf("%s: $%08lx, %ld bytes\n", DT_GetKeyName(key), address, size);
+	}
+
+   NOTE
+	If the size in "reg" is larger than what the buses map, size is only
+	the mapped part.
+
+   SEE ALSO
+	devicetree.resource/--background--,
+	devicetree.resource/DT_FindKeyByCompatible(),
+	devicetree.resource/DT_GetBusAddress()
+
+devicetree.resource/DT_IsAvailable         devicetree.resource/DT_IsAvailable
+
+   NAME
+	DT_IsAvailable -- test whether a driver may use a node (V2.0)
+
+   SYNOPSIS
+	available = DT_IsAvailable( key )
+	d0                          a0
+
+	LONG DT_IsAvailable(APTR);
+
+   FUNCTION
+	Tests the "status" property of a node. A driver may use the device if
+	the status is "okay" or "ok", or if the node has no "status". With any
+	other status, e.g. "disabled", leave the device alone.
+
+   INPUTS
+	key             The node. NULL returns FALSE.
+
+   RESULTS
+	available       TRUE if a driver may use the node, FALSE if not.
+
+   NOTE
+	The status of the parent nodes is not tested.
+
+	DT_FindKeyByCompatible() makes this test itself. It is needed for
+	nodes that you get in another way.
+
+   SEE ALSO
+	devicetree.resource/DT_FindKeyByAlias(),
+	devicetree.resource/DT_FindKeyByCompatible()
+
+devicetree.resource/DT_IsCompatible       devicetree.resource/DT_IsCompatible
+
+   NAME
+	DT_IsCompatible -- test whether a node is of a type (V2.0)
+
+   SYNOPSIS
+	compatible = DT_IsCompatible( key, name )
+	d0                            a0   a1
+
+	LONG DT_IsCompatible(APTR, CONST_STRPTR);
+
+   FUNCTION
+	The "compatible" property of a node is a list of names, which say what
+	kind of device it is. This call tests whether the given name is in the
+	list.
+
+   INPUTS
+	key             The node. NULL returns FALSE.
+	name            The name, e.g. "brcm,bcm2711-gpio". It must be the
+	                same as a whole entry of the list, including upper and
+	                lower case.
+
+   RESULTS
+	compatible      TRUE if the name is in the list. FALSE if not, or if
+	                the node has no "compatible" property.
+
+   SEE ALSO
+	devicetree.resource/DT_FindKeyByCompatible()
+
+devicetree.resource/DT_IsPinFree             devicetree.resource/DT_IsPinFree
+
+   NAME
+	DT_IsPinFree -- test whether a driver may use a GPIO pin (V2.0)
+
+   SYNOPSIS
+	free = DT_IsPinFree( controller, pin )
+	d0                   a0          d0
+
+	LONG DT_IsPinFree(APTR, ULONG);
+
+   FUNCTION
+	Tests the property "gpio-reserved-ranges" of a GPIO controller. It
+	contains the pins that a driver must not use. Emu68 adds those that it
+	uses itself, e.g. the pins that PiStorm is connected to. Test each pin
+	before your driver changes its function, level or pull resistor.
+
+   INPUTS
+	controller      The node of the GPIO controller. NULL returns FALSE.
+	pin             Number of the pin at this controller, from 0.
+
+   RESULTS
+	free            TRUE if the pin is not reserved, FALSE if it is.
+
+   NOTE
+	A controller without the property has no reserved pins.
+
+	The result does not say whether the controller has such a pin, or
+	whether another driver uses it.
+
+   SEE ALSO
+	devicetree.resource/DT_FindKeyByCompatible(),
+	devicetree.resource/DT_GetReference()
 
 devicetree.resource/DT_OpenKey                 devicetree.resource/DT_OpenKey
 

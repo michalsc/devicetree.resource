@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.30.0)
-project(devicetree VERSION 1.7.0)
+project(devicetree VERSION 2.0.0)
 
 include(cmake/bin2h.cmake)
 include(cmake/verstring.cmake)
@@ -7,6 +7,9 @@ include(cmake/sfdc.cmake)
 
 get_verstring(VERSTRING)
 sfdc(sfd/devicetree_lib.sfd)
+
+# The header with the structures and error codes of the calls, beside the generated ones
+configure_file(include/resources/devicetree.h include/resources/devicetree.h COPYONLY)
 
 add_executable(devicetree.resource
     src/main.c
@@ -22,6 +25,11 @@ add_executable(devicetree.resource
     src/getparent.c
     src/addram.c
     src/getkeyname.c
+    src/cells.c
+    src/find.c
+    src/property.c
+    src/translate.c
+    src/interrupt.c
 )
 
 bin_to_header(devicetree.resource)
